@@ -2,6 +2,7 @@ package claude
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,6 +26,17 @@ func req(dir string) Req {
 }
 
 const good = `echo '{"is_error":false,"result":"好","session_id":"s","num_turns":5,"modelUsage":{"m":{"inputTokens":1,"outputTokens":2,"cacheReadInputTokens":3,"cacheCreationInputTokens":4}}}'`
+
+// modelUsage 是整个会话的累计：撞额度续很多次，同一份用量只记一次。
+func TestResumedSessionCountsOnce(t *testing.T) {
+	usage := func(n int) string { return fmt.Sprintf(`"modelUsage":{"m":{"cacheReadInputTokens":%d}}`, n) }
+	r, dir, _ := runner(t, `[ $n -gt 3 ] && { echo '{"is_error":false,"result":"好","session_id":"s","num_turns":5,`+usage(25)+`}'; exit; }
+echo '{"is_error":true,"result":"You have hit your session limit","session_id":"s","num_turns":1,"api_error_status":429,`+usage(10)+`}'`)
+	rep, err := r.Run(t.Context(), req(dir))
+	if err != nil || rep.Tokens != 25 {
+		t.Errorf("记了 %d，应该是 25；%v", rep.Tokens, err)
+	}
+}
 
 // 撞额度：睡到重置，用同一会话续上。
 func TestLimitSleepsThenResumes(t *testing.T) {

@@ -641,8 +641,13 @@ func (f *Flow) ask(ctx context.Context, o *order.Order, name string, q claude.Re
 			f.Log("状态没存下：%v", err)
 		}
 	}
+	q.Counted = o.CountedFor(q.Session)
 	rep, err := f.Claude.Run(ctx, q)
 	if serr := o.Update(func() {
+		if o.Counted == nil {
+			o.Counted = map[string]int64{}
+		}
+		o.Counted[rep.Session] = rep.Total
 		o.Tokens += rep.Tokens
 		o.Used = append(o.Used, order.Use{At: time.Now(), Tokens: rep.Tokens})
 	}); serr != nil {

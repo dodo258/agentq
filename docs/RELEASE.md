@@ -5,7 +5,7 @@
 ## 公开快照
 
 1. 在私有仓库的 main 上确认 `.agentq/verify` 通过、`git status` 干净。
-2. 取快照：`git archive --format=tar HEAD | tar -x -C <空目录>`。`.gitattributes` 把 `docs/specs/`（开发记录，含需求原话）挡在外面。
+2. 取快照：`git archive --format=tar HEAD | tar -x -C <空目录>`。`.gitattributes` 把 `docs/specs/`（开发记录，含需求原话）和 `PROGRESS.md`（交接单）挡在外面。
 3. 在公开仓库现有 main 的检出里，把工作区换成快照内容（删掉快照里没有的文件），做一次**普通提交**。不强推，不带私有历史。
 4. 提交邮箱用 GitHub 的 noreply 地址（`<id>+<用户名>@users.noreply.github.com`），提交前 `git config user.email` 看一眼。
 5. 推送前 `git diff --stat origin/main` 看一遍，确认没有 `docs/specs/`、本机路径、个人信息。

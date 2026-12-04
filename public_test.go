@@ -27,7 +27,7 @@ func TestPublic(t *testing.T) {
 	var files []string
 	code := read("install.sh")
 	for _, f := range strings.Split(strings.Trim(string(ls), "\x00"), "\x00") {
-		if strings.HasPrefix(f, "docs/specs/") { // 开发记录，不进公开快照
+		if strings.HasPrefix(f, "docs/specs/") || f == "PROGRESS.md" { // 开发记录和交接单，.gitattributes 挡在公开快照外
 			continue
 		}
 		files = append(files, f)

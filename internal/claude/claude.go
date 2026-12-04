@@ -31,6 +31,8 @@ type Req struct {
 	// Out 是这次的输出放哪，不含扩展名。
 	Out string
 	Log func(string, ...any)
+	// Counted 是这个会话之前已经记过的累计用量。
+	Counted int64
 }
 
 // Reply 是会话的结果。
@@ -38,7 +40,9 @@ type Reply struct {
 	Text    string
 	JSON    json.RawMessage
 	Session string
-	Tokens  int64
+	// Tokens 是这次新用的；Total 是 Session 这个会话记到现在的累计。出错时这三项也给。
+	Tokens int64
+	Total  int64
 }
 
 // Runner 起会话。Path 是 claude 程序。
@@ -103,22 +107,32 @@ const (
 )
 
 // Run 跑到会话正常结束。撞额度睡到重置再续，上游出错退避再续；认证失败、连续出错返回错误。
-func (r Runner) Run(ctx context.Context, q Req) (Reply, error) {
+func (r Runner) Run(ctx context.Context, q Req) (rep Reply, _ error) {
 	q.Session = cmp.Or(q.Session, NewSession())
-	var rep Reply
+	total := q.Counted
+	defer func() { rep.Session, rep.Total = q.Session, total }()
 	fails := 0
 	for n := 1; ; n++ {
 		out, err := r.once(ctx, q, fmt.Sprintf("%s-%d", q.Out, n))
 		if ctx.Err() != nil {
 			return rep, ctx.Err()
 		}
+		var sum int64
 		for _, m := range out.Models {
-			rep.Tokens += m.Input + m.Output + m.Read + m.Write
+			sum += m.Input + m.Output + m.Read + m.Write
+		}
+		// modelUsage 是整个会话的累计（续上的会话带着以前的），只记多出来的；比记过的小就当是单次的
+		if sum >= total {
+			rep.Tokens += sum - total
+			total = sum
+		} else if sum > 0 {
+			rep.Tokens += sum
+			total = sum
 		}
 		started := out.SessionID != "" && out.Turns > 0
 		switch {
 		case err == nil && !out.IsError:
-			rep.Text, rep.JSON, rep.Session = out.Result, out.Structured, q.Session
+			rep.Text, rep.JSON = out.Result, out.Structured
 			return rep, nil
 		case limited(out):
 			until := ResetAt(out.Result, time.Now())
@@ -144,7 +158,7 @@ func (r Runner) Run(ctx context.Context, q Req) (Reply, error) {
 				q.Prompt = goOn
 			}
 		} else if !q.Resume {
-			q.Session = NewSession()
+			q.Session, total = NewSession(), 0
 		}
 	}
 }

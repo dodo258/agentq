@@ -96,15 +96,17 @@ type Order struct {
 	// Risks 是审计提到、这次不改的风险。
 	Risks []string `json:"risks,omitempty"`
 	// Invalid 是核对后不成立的条数。
-	Invalid int       `json:"invalid,omitempty"`
-	Audited bool      `json:"audited,omitempty"`
-	Fixed   bool      `json:"fixed,omitempty"`
-	Commit  string    `json:"commit,omitempty"`
-	How     string    `json:"how,omitempty"`
-	Tokens  int64     `json:"tokens,omitempty"`
-	Used    []Use     `json:"used,omitempty"`
-	Started time.Time `json:"started"`
-	Ended   time.Time `json:"ended,omitzero"`
+	Invalid int    `json:"invalid,omitempty"`
+	Audited bool   `json:"audited,omitempty"`
+	Fixed   bool   `json:"fixed,omitempty"`
+	Commit  string `json:"commit,omitempty"`
+	How     string `json:"how,omitempty"`
+	Tokens  int64  `json:"tokens,omitempty"`
+	Used    []Use  `json:"used,omitempty"`
+	// Counted 是每个会话已经记过的累计用量：续会话时只记多出来的。
+	Counted map[string]int64 `json:"counted,omitempty"`
+	Started time.Time        `json:"started"`
+	Ended   time.Time        `json:"ended,omitzero"`
 
 	store *Store
 	mu    sync.Mutex
@@ -181,6 +183,13 @@ func (o *Order) Update(f func()) error {
 		return err
 	}
 	return os.Rename(p+".tmp", p)
+}
+
+// CountedFor 是这个会话已经记过的累计用量。
+func (o *Order) CountedFor(session string) int64 {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.Counted[session]
 }
 
 // WorkDir 放这条需求的日志和会话输出。

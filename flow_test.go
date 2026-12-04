@@ -405,9 +405,13 @@ func TestSessionLoose(t *testing.T) {
 		r := newRig(t, plan(true, mod("a")), "test -f a.txt")
 		r.script("mod-a", `echo a > a.txt; say 好`)
 		r.agentq("do", "做")
-		r.wait(order.Done)
+		o := r.wait(order.Done)
 		if r.count("tidy") != 1 {
 			t.Errorf("%s", r.calls())
+		}
+		// 收尾续的是同一个会话，假 claude 每次报的累计都是 15：方案和做各记一次，收尾不重记
+		if o.Tokens != 30 {
+			t.Errorf("记了 %d，应该是 30", o.Tokens)
 		}
 	})
 	t.Run("什么都没做", func(t *testing.T) {
